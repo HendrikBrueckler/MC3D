@@ -249,7 +249,7 @@ class MeshPropsInterface
 
     ~MeshPropsInterface()
     {
-        clearRecurse<0>();
+        // clearRecurse<0>();
     }
 
     Mesh& mesh()

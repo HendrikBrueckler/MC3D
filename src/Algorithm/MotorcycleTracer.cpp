@@ -1,4 +1,5 @@
 #include "MC3D/Algorithm/MotorcycleTracer.hpp"
+#include "MC3D/Mesh/TetMeshProps.hpp"
 
 namespace mc3d
 {
@@ -216,64 +217,84 @@ void MotorcycleTracer::propagateAcrossEdge(const Motorcycle& mot, const HEH& he,
 {
     const TetMesh& tetMesh = meshProps().mesh();
 
+    assert(!tetMesh.is_boundary(he));
+    assert(!meshProps().get<IS_SINGULAR>(tetMesh.edge_handle(he)));
+
     // Elements needed for circulating around he
     HEH heOpp = tetMesh.opposite_halfedge_handle(he);
     HFH hfStart = tetMesh.adjacent_halfface_in_cell(hfWall, he);
     HFH hfStop = tetMesh.opposite_halfface_handle(
         tetMesh.adjacent_halfface_in_cell(tetMesh.opposite_halfface_handle(hfWall), heOpp));
 
-    assert(!tetMesh.is_boundary(he));
-    assert(!meshProps().get<IS_SINGULAR>(tetMesh.edge_handle(he)));
-    bool hasPropagated = false;
-    int passed = 0;
     Transition totalTransition;
     Vec3i coords = mot.encodedCoords;
     Vec3Q values(0, 0, 0);
     values[mot.isoCoord()] = mot.isoValue;
     values[mot.propagationCoord()] = mot.startValue;
 
+    int passed = 0;
+    bool hasPropagated = false;
     bool insideOriginalTet = true;
-    TetMeshNavigator::forEachHfInHeCycle(
-        heOpp,
-        hfStart,
-        hfStop,
-        [&hasPropagated, &passed, &insideOriginalTet, &totalTransition, &coords, &values, &mot, &heOpp, this](
-            const HFH& hf)
+
+    auto tryPropagatingIntoIncidentTet
+        = [&hasPropagated, &passed, &insideOriginalTet, &totalTransition, &coords, &values, &mot, &heOpp, this](
+              const HFH& hf)
+    {
+        if (meshProps().isAllocated<IS_ORIGINAL_F>()
+            && meshProps().get<IS_ORIGINAL_F>(meshProps().mesh().face_handle(hf)))
+            insideOriginalTet = false;
+        if (meshProps().isAllocated<NON_SEAMLESS_CUT>() && meshProps().get<NON_SEAMLESS_CUT>(hf.face_handle()))
+            return true;
+        totalTransition = totalTransition.chain(meshProps().hfTransition<TRANSITION>(hf));
+        Vec3i currentCoords = totalTransition.rotate(coords);
+        Vec3Q currentValues = totalTransition.apply(values);
+
+        CH nextCell = meshProps().mesh().incident_cell(meshProps().mesh().opposite_halfface_handle(hf));
+        if (meshProps().ref<CHART>(nextCell).empty())
+            return true;
+
+        assert(nextCell.is_valid());
+        Motorcycle motNew(nextCell,
+                          meshProps().mesh().edge_handle(heOpp),
+                          currentCoords,
+                          currentValues[Motorcycle::isoCoord(currentCoords)],
+                          currentValues[Motorcycle::propagationCoord(currentCoords)],
+                          0,
+                          0);
+        if (TetMeshNavigator::orientationRelativeToTet(motNew) != Orientation::OUTSIDE)
         {
-            if (meshProps().isAllocated<IS_ORIGINAL_F>()
-                && meshProps().get<IS_ORIGINAL_F>(meshProps().mesh().face_handle(hf)))
-                insideOriginalTet = false;
-            totalTransition = totalTransition.chain(meshProps().hfTransition<TRANSITION>(hf));
-            Vec3i currentCoords = totalTransition.rotate(coords);
-            Vec3Q currentValues = totalTransition.apply(values);
+            hasPropagated = true;
+            motNew.directDist = getDirectDistToOrigin(motNew);
+            motNew.dist = mot.dist + ::abs(motNew.directDist - mot.directDist);
+            // When inside original tet, mutex-like behaviour
+            // by inserting into local queue, which gets fully exhausted before next global queue mot is processed
+            if (insideOriginalTet)
+                _localQ.push(motNew);
+            else
+                _mQ.push(motNew);
+            return true; // break afterwards
+        }
+        passed++;
+        return false; // dont break afterwards
+    };
 
-            CH nextCell = meshProps().mesh().incident_cell(meshProps().mesh().opposite_halfface_handle(hf));
-            assert(nextCell.is_valid());
-            Motorcycle motNew(nextCell,
-                              meshProps().mesh().edge_handle(heOpp),
-                              currentCoords,
-                              currentValues[Motorcycle::isoCoord(currentCoords)],
-                              currentValues[Motorcycle::propagationCoord(currentCoords)],
-                              0,
-                              0);
-            if (TetMeshNavigator::orientationRelativeToTet(motNew) != Orientation::OUTSIDE)
-            {
-                hasPropagated = true;
-                motNew.directDist = getDirectDistToOrigin(motNew);
-                motNew.dist = mot.dist + ::abs(motNew.directDist - mot.directDist);
-                // When inside original tet, mutex-like behaviour
-                // by inserting into local queue, which gets fully exhausted before next global queue mot is processed
-                if (insideOriginalTet)
-                    _localQ.push(motNew);
-                else
-                    _mQ.push(motNew);
-                return true; // break afterwards
-            }
-            passed++;
-            return false; // dont break afterwards
-        });
+    TetMeshNavigator::forEachHfInHeCycle(heOpp, hfStart, hfStop, tryPropagatingIntoIncidentTet);
 
-    assert(hasPropagated);
+    if (hasPropagated)
+        return;
+
+    // Elements needed for circulating around he
+    heOpp = he;
+    std::swap(hfStart, hfStop);
+    hfStart = hfStart.opposite_handle();
+    hfStop = hfStop.opposite_handle();
+
+    totalTransition = meshProps().hfTransition<TRANSITION>(hfWall);
+
+    passed = 0;
+    insideOriginalTet = true;
+
+    TetMeshNavigator::forEachHfInHeCycle(heOpp, hfStart, hfStop, tryPropagatingIntoIncidentTet);
 }
 
 bool MotorcycleTracer::isAlive(const EH& e) const

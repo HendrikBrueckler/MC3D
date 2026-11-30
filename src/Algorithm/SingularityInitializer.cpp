@@ -1,4 +1,6 @@
 #include "MC3D/Algorithm/SingularityInitializer.hpp"
+#include "MC3D/Mesh/TetMeshProps.hpp"
+#include "MC3D/Util.hpp"
 
 namespace mc3d
 {
@@ -23,7 +25,7 @@ SingularityInitializer::RetCode SingularityInitializer::initTransitions()
             n++;
         }
     }
-    LOG(INFO) << "Determined nonzero transition functions for " << n << " of " << meshProps().mesh().n_faces()
+    LOG(INFO) << "Determined nonzero transition functions for " << n << " of " << meshProps().mesh().n_logical_faces()
               << " faces";
     return SUCCESS;
 }
@@ -36,7 +38,15 @@ SingularityInitializer::RetCode SingularityInitializer::initSingularities()
     size_t singularities = 0;
     for (EH e : tetMesh.edges())
     {
-        HEH he = tetMesh.edge_halfedges(e)[0];
+
+        if (containsMatching(tetMesh.edge_cells(e),
+                             [&, this](const CH tet) { return meshProps().ref<CHART>(tet).empty(); })
+            || containsMatching(tetMesh.edge_faces(e),
+                                [&, this](const FH f) { return meshProps().get<NON_SEAMLESS_CUT>(f); }))
+        {
+            LOG(WARNING) << "Couldnt assign unambiguous singularity status to edge " << e;
+            continue;
+        }
 
         if (tetMesh.is_boundary(e))
         {
@@ -51,19 +61,20 @@ SingularityInitializer::RetCode SingularityInitializer::initSingularities()
         else
         {
             // Check if full cycle transitions around edge are identity
-            Transition cyclicTransition;
-            HFH hfStart = *tetMesh.hehf_iter(he);
-            TetMeshNavigator::forEachHfInHeCycle(he,
-                                                 hfStart,
-                                                 hfStart,
-                                                 [this, &cyclicTransition](HFH hf)
-                                                 {
-                                                     cyclicTransition = cyclicTransition.chain(
-                                                         meshProps().hfTransition<TRANSITION>(hf));
-                                                     return false; // dont break afterwards
-                                                 });
-            cyclicTransition.translation = Vec3Q(0, 0, 0);
-            if (!cyclicTransition.isIdentity())
+            // Transition cyclicTransition;
+            // HEH he = tetMesh.edge_halfedges(e)[0];
+            // HFH hfStart = *tetMesh.hehf_iter(he);
+            // TetMeshNavigator::forEachHfInHeCycle(he,
+            //                                      hfStart,
+            //                                      hfStart,
+            //                                      [this, &cyclicTransition](HFH hf)
+            //                                      {
+            //                                          cyclicTransition = cyclicTransition.chain(
+            //                                              meshProps().hfTransition<TRANSITION>(hf));
+            //                                          return false; // dont break afterwards
+            //                                      });
+            // cyclicTransition.translation = Vec3Q(0, 0, 0);
+            // if (!cyclicTransition.isIdentity())
             {
                 int nTimesPi = std::round(totalDihedralAngleUVW(e) / M_PI_2);
                 if (nTimesPi == 0)
@@ -72,12 +83,13 @@ SingularityInitializer::RetCode SingularityInitializer::initSingularities()
                     nTimesPi = 1;
                 }
                 isSingular[e] = nTimesPi - 4; // volume singularity
-                singularities++;
+                if (nTimesPi - 4 != 0)
+                    singularities++;
             }
         }
     }
 
-    LOG(INFO) << "Found " << singularities << " singular edges out of " << meshProps().mesh().n_edges()
+    LOG(INFO) << "Found " << singularities << " singular edges out of " << meshProps().mesh().n_logical_edges()
               << " total edges";
 
     if (!allSingularitiesValid())
@@ -260,6 +272,11 @@ Transition SingularityInitializer::calcTransition(const FH& f) const
     const TetMesh& tetMesh = meshProps().mesh();
     if (tetMesh.is_boundary(f))
         return Transition();
+    if (meshProps().isAllocated<NON_SEAMLESS_CUT>() && meshProps().get<NON_SEAMLESS_CUT>(f))
+        return Transition();
+    for (CH tet : tetMesh.face_cells(f))
+        if (meshProps().ref<CHART>(tet).empty())
+            return Transition();
 
     CH tet = tetMesh.incident_cell(tetMesh.halfface_handle(f, 0));
     CH adjTet = tetMesh.incident_cell(tetMesh.halfface_handle(f, 1));

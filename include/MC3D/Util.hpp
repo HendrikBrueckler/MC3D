@@ -137,6 +137,16 @@ bool containsMatching(const T& iteratable, const Callable& criterion)
     return false;
 }
 
+template <typename T, typename Callable>
+int countMatching(const T& iteratable, const Callable& criterion)
+{
+    int n = 0;
+    for (auto& e : iteratable)
+        if (criterion(e))
+            n++;
+    return n;
+}
+
 /**
  * @brief Find the first item from iteratable that matches a boolean criterion. Default element if none exists
  *

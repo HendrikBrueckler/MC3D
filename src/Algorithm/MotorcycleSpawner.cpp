@@ -47,26 +47,6 @@ MotorcycleSpawner::RetCode MotorcycleSpawner::spawnFeatureMotorcycles()
 {
     const TetMesh& tetMesh = meshProps().mesh();
 
-    // NO NEED, feature faces marked as walls already handled elsewhere
-    // for (FH f : tetMesh.faces())
-    // {
-    //     if (meshProps().get<IS_FEATURE_F>(f) && !tetMesh.is_boundary(f))
-    //     {
-    //         // Sanity check
-    //         UVWDir halffaceNormal = normalDirUVW(tetMesh.halfface_handle(f, 0));
-    //         if (dim(halffaceNormal) != 1)
-    //         {
-    //             LOG(ERROR) << "Face " << f.idx() << " is feature"
-    //                        << " but is not const in exactly 1 coord out of U,V,W";
-    //             return INVALID_SINGULARITY;
-    //         }
-    //         // Get incident cell
-    //         CH tet = tetMesh.incident_cell(tetMesh.halfface_handle(f, 0));
-    //         EH e = *tetMesh.fe_iter(f);
-    //         spawnMotorcycle(e, tet, toCoord(halffaceNormal));
-    //     }
-    // }
-
     for (EH e : tetMesh.edges())
     {
         if (meshProps().get<IS_FEATURE_E>(e))
@@ -108,6 +88,9 @@ MotorcycleSpawner::RetCode MotorcycleSpawner::spawnFeatureMotorcycles()
                     if (tetMesh.is_boundary(hf))
                         hf = tetMesh.opposite_halfface_handle(hf);
                     CH tet = tetMesh.incident_cell(hf);
+                    auto& chart = meshProps().ref<CHART>(tet);
+                    if (chart.empty())
+                        continue;
                     HEH heOpp = HEH(-1);
                     for (HEH he : tetMesh.halfface_halfedges(hf))
                         if (tetMesh.from_vertex_handle(he) == v)
@@ -115,9 +98,9 @@ MotorcycleSpawner::RetCode MotorcycleSpawner::spawnFeatureMotorcycles()
                             heOpp = tetMesh.next_halfedge_in_halfface(he, hf);
                             break;
                         }
-                    Vec3Q pos1 = meshProps().ref<CHART>(tet).at(v);
-                    Vec3Q pos2 = meshProps().ref<CHART>(tet).at(tetMesh.from_vertex_handle(heOpp));
-                    Vec3Q pos3 = meshProps().ref<CHART>(tet).at(tetMesh.to_vertex_handle(heOpp));
+                    Vec3Q pos1 = chart.at(v);
+                    Vec3Q pos2 = chart.at(tetMesh.from_vertex_handle(heOpp));
+                    Vec3Q pos3 = chart.at(tetMesh.to_vertex_handle(heOpp));
 
                     int normalCoord = -1;
                     for (int coord = 0; coord < 3; coord++)
@@ -160,6 +143,9 @@ MotorcycleSpawner::RetCode MotorcycleSpawner::spawnFeatureMotorcycles()
                 change = false;
                 for (CH tet : tetMesh.vertex_cells(v))
                 {
+                    auto& chart = meshProps().ref<CHART>(tet);
+                    if (chart.empty())
+                        continue;
                     HFH hfOpp = HFH();
                     for (HFH hf : tetMesh.cell_halffaces(tet))
                         if (tetMesh.halfface_opposite_vertex(hf) == v)
@@ -170,14 +156,15 @@ MotorcycleSpawner::RetCode MotorcycleSpawner::spawnFeatureMotorcycles()
                     for (int constCoord = 0; constCoord < 3; constCoord++)
                     {
                         Vec3Q barCoords;
-                        if (barycentricCoords2D<CHART>((hfOpp.idx() % 2) == 0 ? hfOpp
-                                                                              : tetMesh.opposite_halfface_handle(hfOpp),
+                        if (barycentricCoords2D<CHART>(hfOpp,
                                                        meshProps().ref<CHART>(tet).at(v),
                                                        constCoord,
                                                        barCoords))
                         {
                             if (barCoords[0] == 0 || barCoords[1] == 0 || barCoords[2] == 0)
                                 continue;
+                            if (hfOpp.face_handle().halfface_handle(0) != hfOpp)
+                                std::swap(barCoords[0], barCoords[1]);
                             splitFace(tetMesh.face_handle(hfOpp), barCoords);
                             change = true;
                             break;

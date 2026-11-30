@@ -13,26 +13,27 @@ namespace mc3d
 class MCMeshProps;
 
 // clang-format off
-MC3D_PROPERTY(CHART,           Cell, MC3D_ARG(map<VH, Vec3Q>));
-MC3D_PROPERTY(CHART_ORIG,      Cell, MC3D_ARG(map<VH, Vec3Q>));
-MC3D_PROPERTY(CHART_IGM,       Cell, MC3D_ARG(map<VH, Vec3Q>));
-MC3D_PROPERTY(IS_ARC,          Edge, bool);
-MC3D_PROPERTY(IS_WALL,         Face, bool);
-MC3D_PROPERTY(IS_ORIGINAL_F,   Face, bool);
-MC3D_PROPERTY(IS_ORIGINAL_E,   Edge, bool);
-MC3D_PROPERTY(IS_ORIGINAL_V,   Vertex, bool);
-MC3D_PROPERTY(MC_MESH_PROPS,   Mesh, std::shared_ptr<MCMeshProps>);
-MC3D_PROPERTY(MC_BLOCK,        Cell, CH);
-MC3D_PROPERTY(MC_BLOCK_ID,     Cell, int);
-MC3D_PROPERTY(MC_PATCH_ID,     Face, int);
-MC3D_PROPERTY(MC_ARC_ID,       Edge, int);
-MC3D_PROPERTY(MC_NODE_ID,      Vertex, int);
-MC3D_PROPERTY(MC_BLOCK_DATA,   Mesh, MC3D_ARG(map<int, BlockData>));
-MC3D_PROPERTY(TOUCHED,         Vertex, bool);
-MC3D_PROPERTY(COLOR_F,         Face, Vec4f);
-MC3D_PROPERTY(COLOR_E,         Edge, Vec4f);
-MC3D_PROPERTY(COLOR_V,         Vertex, Vec4f);
-MC3D_PROPERTY(ALGO_VARIANT,    Mesh, int);
+MC3D_PROPERTY(CHART,               Cell, MC3D_ARG(map<VH, Vec3Q>));
+MC3D_PROPERTY(CHART_ORIG,          Cell, MC3D_ARG(map<VH, Vec3Q>));
+MC3D_PROPERTY(CHART_IGM,           Cell, MC3D_ARG(map<VH, Vec3Q>));
+MC3D_PROPERTY(IS_ARC,              Edge, bool);
+MC3D_PROPERTY(IS_WALL,             Face, bool);
+MC3D_PROPERTY(IS_ORIGINAL_F,       Face, bool);
+MC3D_PROPERTY(IS_ORIGINAL_E,       Edge, bool);
+MC3D_PROPERTY(IS_ORIGINAL_V,       Vertex, bool);
+MC3D_PROPERTY(MC_MESH_PROPS,       Mesh, std::shared_ptr<MCMeshProps>);
+MC3D_PROPERTY(MC_BLOCK,            Cell, CH);
+MC3D_PROPERTY(MC_BLOCK_ID,         Cell, int);
+MC3D_PROPERTY(MC_PATCH_ID,         Face, int);
+MC3D_PROPERTY(MC_ARC_ID,           Edge, int);
+MC3D_PROPERTY(MC_NODE_ID,          Vertex, int);
+MC3D_PROPERTY(MC_BLOCK_DATA,       Mesh, MC3D_ARG(map<int, BlockData>));
+MC3D_PROPERTY(TOUCHED,             Vertex, bool);
+MC3D_PROPERTY(COLOR_F,             Face, Vec4f);
+MC3D_PROPERTY(COLOR_E,             Edge, Vec4f);
+MC3D_PROPERTY(COLOR_V,             Vertex, Vec4f);
+MC3D_PROPERTY(ALGO_VARIANT,        Mesh, int);
+MC3D_PROPERTY(NON_SEAMLESS_CUT,    Face, bool);
 
 // Sparse -> should be mapped
 MC3D_MAP_PROPERTY(WALL_DIST,       Face, float);
@@ -77,7 +78,8 @@ using TetMeshPropsBase = MeshPropsInterface<TetMesh,
                                             COLOR_F,
                                             COLOR_E,
                                             COLOR_V,
-                                            ALGO_VARIANT>;
+                                            ALGO_VARIANT,
+                                            NON_SEAMLESS_CUT>;
 
 /**
  * @brief Class/struct to manage predefined properties of a raw tet mesh

@@ -773,31 +773,9 @@ VH TetMeshManipulator::splitHalfEdge(const HEH& heAD, const CH& tetStart, const 
     map<HEH, CH> heOppositeOfAD2parentTet;
     storeParentChildReconstructors(heAD, he2parentHf, vXOppositeOfAD2parentFace, heOppositeOfAD2parentTet);
 
-    // Calculate uvw of new vtx for each tet incident to heAD
-    bool hasLocalChart = meshProps().isAllocated<CHART>()
-                         && meshProps().ref<CHART>(tetStart).find(tetMesh.from_vertex_handle(heAD))
-                                != meshProps().ref<CHART>(tetStart).end()
-                         && meshProps().ref<CHART>(tetStart).find(tetMesh.to_vertex_handle(heAD))
-                                != meshProps().ref<CHART>(tetStart).end();
-    bool hasLocalChartOrig = meshProps().isAllocated<CHART_ORIG>()
-                             && meshProps().ref<CHART_ORIG>(tetStart).find(tetMesh.from_vertex_handle(heAD))
-                                    != meshProps().ref<CHART_ORIG>(tetStart).end()
-                             && meshProps().ref<CHART_ORIG>(tetStart).find(tetMesh.to_vertex_handle(heAD))
-                                    != meshProps().ref<CHART_ORIG>(tetStart).end();
-    bool hasLocalChartIGM = meshProps().isAllocated<CHART_IGM>()
-                            && meshProps().ref<CHART_IGM>(tetStart).find(tetMesh.from_vertex_handle(heAD))
-                                   != meshProps().ref<CHART_IGM>(tetStart).end()
-                            && meshProps().ref<CHART_IGM>(tetStart).find(tetMesh.to_vertex_handle(heAD))
-                                   != meshProps().ref<CHART_IGM>(tetStart).end();
-    map<CH, Vec3Q> tet2uvwnew;
-    if (hasLocalChart)
-        tet2uvwnew = calculateNewVtxChart<CHART>(heAD, tetStart, t);
-    map<CH, Vec3Q> tet2uvworignew;
-    if (hasLocalChartOrig)
-        tet2uvworignew = calculateNewVtxChart<CHART_ORIG>(heAD, tetStart, t);
-    map<CH, Vec3Q> tet2igmnew;
-    if (hasLocalChartIGM)
-        tet2igmnew = calculateNewVtxChart<CHART_IGM>(heAD, tetStart, t);
+    map<CH, Vec3Q> tet2uvwnew = calculateNewVtxChart<CHART>(heAD, tetStart, t);
+    map<CH, Vec3Q> tet2uvworignew = calculateNewVtxChart<CHART_ORIG>(heAD, tetStart, t);
+    map<CH, Vec3Q> tet2igmnew = calculateNewVtxChart<CHART_IGM>(heAD, tetStart, t);
 
     map<CH, double> tet2volXYZ;
     for (CH tet : tetMesh.halfedge_cells(heAD))
@@ -824,12 +802,9 @@ VH TetMeshManipulator::splitHalfEdge(const HEH& heAD, const CH& tetStart, const 
     cloneParentsToChildren(he2heChildren, e2eChildren, hf2hfChildren, f2fChildren, tet2tetChildren);
 
     // Special handling of CHARTS
-    if (hasLocalChart)
-        inheritCharts<CHART>(tet2uvwnew, tet2tetChildren, vN);
-    if (hasLocalChartOrig)
-        inheritCharts<CHART_ORIG>(tet2uvworignew, tet2tetChildren, vN);
-    if (hasLocalChartIGM)
-        inheritCharts<CHART_IGM>(tet2igmnew, tet2tetChildren, vN);
+    inheritCharts<CHART>(tet2uvwnew, tet2tetChildren, vN);
+    inheritCharts<CHART_ORIG>(tet2uvworignew, tet2tetChildren, vN);
+    inheritCharts<CHART_IGM>(tet2igmnew, tet2tetChildren, vN);
 
     // Special handling of TRANSITIONS
     inheritTransitions(hf2hfChildren);
@@ -874,29 +849,9 @@ VH TetMeshManipulator::splitFace(const FH& f, const Vec3Q& barCoords)
     storeParentChildReconstructors(f, he2parentHfAndTet);
 
     // Calculate uvw of new vtx for each tet incident to heAD
-    bool hasLocalChart = meshProps().isAllocated<CHART>()
-                         && meshProps().ref<CHART>(tetStart).find(vsHf[0]) != meshProps().ref<CHART>(tetStart).end()
-                         && meshProps().ref<CHART>(tetStart).find(vsHf[1]) != meshProps().ref<CHART>(tetStart).end()
-                         && meshProps().ref<CHART>(tetStart).find(vsHf[2]) != meshProps().ref<CHART>(tetStart).end();
-    bool hasLocalChartOrig
-        = meshProps().isAllocated<CHART_ORIG>()
-          && meshProps().ref<CHART_ORIG>(tetStart).find(vsHf[0]) != meshProps().ref<CHART_ORIG>(tetStart).end()
-          && meshProps().ref<CHART_ORIG>(tetStart).find(vsHf[1]) != meshProps().ref<CHART_ORIG>(tetStart).end()
-          && meshProps().ref<CHART_ORIG>(tetStart).find(vsHf[2]) != meshProps().ref<CHART_ORIG>(tetStart).end();
-    bool hasLocalChartIGM
-        = meshProps().isAllocated<CHART_IGM>()
-          && meshProps().ref<CHART_IGM>(tetStart).find(vsHf[0]) != meshProps().ref<CHART_IGM>(tetStart).end()
-          && meshProps().ref<CHART_IGM>(tetStart).find(vsHf[1]) != meshProps().ref<CHART_IGM>(tetStart).end()
-          && meshProps().ref<CHART_IGM>(tetStart).find(vsHf[2]) != meshProps().ref<CHART_IGM>(tetStart).end();
-    map<CH, Vec3Q> tet2uvwnew;
-    if (hasLocalChart)
-        tet2uvwnew = calculateNewVtxChart<CHART>(tetStart, hf, barCoords);
-    map<CH, Vec3Q> tet2uvworignew;
-    if (hasLocalChartOrig)
-        tet2uvworignew = calculateNewVtxChart<CHART_ORIG>(tetStart, hf, barCoords);
-    map<CH, Vec3Q> tet2igmnew;
-    if (hasLocalChartIGM)
-        tet2igmnew = calculateNewVtxChart<CHART_IGM>(tetStart, hf, barCoords);
+    map<CH, Vec3Q> tet2uvwnew = calculateNewVtxChart<CHART>(tetStart, hf, barCoords);
+    map<CH, Vec3Q> tet2uvworignew = calculateNewVtxChart<CHART_ORIG>(tetStart, hf, barCoords);
+    map<CH, Vec3Q> tet2igmnew = calculateNewVtxChart<CHART_IGM>(tetStart, hf, barCoords);
 
     // PERFORM THE EDGE SPLIT and reconstruct parent/child relations
     map<HFH, vector<HFH>> hf2hfChildren;
@@ -909,12 +864,9 @@ VH TetMeshManipulator::splitFace(const FH& f, const Vec3Q& barCoords)
     cloneParentsToChildren({}, {}, hf2hfChildren, f2fChildren, tet2tetChildren);
 
     // Special handling of CHARTS
-    if (hasLocalChart)
-        inheritCharts<CHART>(tet2uvwnew, tet2tetChildren, vN);
-    if (hasLocalChartOrig)
-        inheritCharts<CHART_ORIG>(tet2uvworignew, tet2tetChildren, vN);
-    if (hasLocalChartIGM)
-        inheritCharts<CHART_IGM>(tet2igmnew, tet2tetChildren, vN);
+    inheritCharts<CHART>(tet2uvwnew, tet2tetChildren, vN);
+    inheritCharts<CHART_ORIG>(tet2uvworignew, tet2tetChildren, vN);
+    inheritCharts<CHART_IGM>(tet2igmnew, tet2tetChildren, vN);
 
     // Special handling of TRANSITIONS
     inheritTransitions(hf2hfChildren);
@@ -1111,14 +1063,20 @@ template <typename CHART_T>
 map<CH, Vec3Q> TetMeshManipulator::calculateNewVtxChart(const HEH& heAD, const CH& tetStart, const Q& t) const
 {
     (void)tetStart;
-    map<CH, Vec3Q> tet2newVtxIGM;
+    map<CH, Vec3Q> tet2newchart;
+    if (!meshProps().isAllocated<CHART_T>())
+        return tet2newchart;
     VH vA = meshProps().mesh().from_vertex_handle(heAD);
     VH vD = meshProps().mesh().to_vertex_handle(heAD);
 
     for (CH tet : meshProps().mesh().halfedge_cells(heAD))
-        tet2newVtxIGM[tet]
-            = t * meshProps().get<CHART_T>(tet).at(vD) + (Q(1) - t) * meshProps().get<CHART_T>(tet).at(vA);
-    return tet2newVtxIGM;
+    {
+        auto& chart = meshProps().ref<CHART_T>(tet);
+        if (!chart.contains(vA) || !chart.contains(vD))
+            continue;
+        tet2newchart[tet] = t * chart.at(vD) + (Q(1) - t) * chart.at(vA);
+    }
+    return tet2newchart;
 }
 
 template map<CH, Vec3Q>
@@ -1267,11 +1225,11 @@ void TetMeshManipulator::inheritCharts(const map<CH, Vec3Q>& tet2chartnew,
                                        const VH vN)
 {
     auto& tetMesh = meshProps().mesh();
-    for (const auto& kv : tet2tetChildren)
+    for (const auto& kv : tet2chartnew)
     {
         auto& tetParent = kv.first;
-        auto& tetChildren = kv.second;
-        for (CH tetChild : tetChildren)
+        auto& newuvw = kv.second;
+        for (CH tetChild : tet2tetChildren.at(tetParent))
         {
             auto vs = tetMesh.get_cell_vertices(tetChild);
             auto& chart = meshProps().ref<CHART_T>(tetChild);
@@ -1279,7 +1237,7 @@ void TetMeshManipulator::inheritCharts(const map<CH, Vec3Q>& tet2chartnew,
                                      [&](const pair<const VH, Vec3Q>& v2uvw)
                                      { return !contains(tetMesh.tet_vertices(tetChild), v2uvw.first); })
                             .first);
-            chart[vN] = tet2chartnew.at(tetParent);
+            chart[vN] = newuvw;
         }
         meshProps().reset<CHART_T>(tetParent);
     }
@@ -1301,13 +1259,21 @@ TetMeshManipulator::calculateNewVtxChart(const CH& tetStart, const HFH& hfSplit,
 {
     auto& tetMesh = meshProps().mesh();
     map<CH, Vec3Q> tet2chartnew;
-    auto& chart = meshProps().ref<CHART_T>(tetStart);
+    if (!meshProps().isAllocated<CHART_T>())
+        return tet2chartnew;
     auto vsHf = meshProps().get_halfface_vertices(hfSplit);
-    Vec3Q& localUVW = (tet2chartnew[tetStart] = Vec3Q(0, 0, 0));
-    for (int i = 0; i < 3; i++)
-        localUVW += barCoords[i] * chart.at(vsHf[i]);
-    tet2chartnew[tetMesh.incident_cell(tetMesh.opposite_halfface_handle(hfSplit))]
-        = meshProps().hfTransition<TRANSITION>(hfSplit).apply(localUVW);
+    for (CH tet : tetMesh.face_cells(hfSplit.face_handle()))
+    {
+        if (!tet.is_valid())
+            continue;
+        auto& chart = meshProps().ref<CHART_T>(tet);
+        if (!chart.contains(vsHf[0]) || !chart.contains(vsHf[1]) || !chart.contains(vsHf[2]))
+            continue;
+        Vec3Q& localUVW = (tet2chartnew[tet] = Vec3Q(0, 0, 0));
+        for (int i = 0; i < 3; i++)
+            localUVW += barCoords[i] * chart.at(vsHf[i]);
+    }
+
     return tet2chartnew;
 }
 
