@@ -185,7 +185,7 @@ bool containsSomeOf(const T1& iteratable1, const T2& iteratable2)
                                  T2>)
     {
         for (auto& e : iteratable1)
-            if (iteratable2.count(e) != 0)
+            if (iteratable2.contains(e))
                 return true;
     }
     else
@@ -195,10 +195,44 @@ bool containsSomeOf(const T1& iteratable1, const T2& iteratable2)
         for (auto& e : iteratable2)
             iteratable2Set.insert(e);
         for (auto& e : iteratable1)
-            if (iteratable2Set.count(e) != 0)
+            if (iteratable2Set.contains(e))
                 return true;
     }
     return false;
+}
+
+/**
+ * @brief Whether iteratable is subset of another iterable
+ *
+ * @tparam T1 first iteratable type
+ * @tparam T2 second iteratable type
+ * @param iteratable1 first iteratable
+ * @param iteratable2 second iteratable
+ * @return true if intersection non-empty
+ * @return false else
+ */
+template <typename T1, typename T2>
+bool isSubsetOf(const T1& iteratable1, const T2& iteratable2)
+{
+    if constexpr (std::is_same_v<set<std::remove_cv_t<
+                                     typename std::iterator_traits<decltype(begin(std::declval<T1>()))>::value_type>>,
+                                 T2>)
+    {
+        for (auto& e : iteratable1)
+            if (!iteratable2.contains(e))
+                return false;
+    }
+    else
+    {
+        set<std::remove_cv_t<typename std::iterator_traits<decltype(begin(std::declval<T1>()))>::value_type>>
+            iteratable2Set;
+        for (auto& e : iteratable2)
+            iteratable2Set.insert(e);
+        for (auto& e : iteratable1)
+            if (!iteratable2Set.count(e))
+                return false;
+    }
+    return true;
 }
 
 /**
